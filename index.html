@@ -20,7 +20,6 @@
                 <li><a href="#quienes-somos" data-es="Quiénes Somos" data-en="About Us" data-pt="Quem Somos">Quiénes Somos</a></li>
                 <li><a href="#servicios" data-es="Servicios" data-en="Services" data-pt="Serviços">Servicios</a></li>
                 <li><a href="#calculadora" data-es="Calcula tu Tarifa" data-en="Calculate Fare" data-pt="Calcule sua Tarifa">Calcula tu Tarifa</a></li>
-                <li><a href="#reserva" data-es="Reserva" data-en="Book" data-pt="Reserva">Reserva</a></li>
                 <li><a href="#contacto" data-es="Contacto" data-en="Contact" data-pt="Contato">Contacto</a></li>
             </ul>
             <div class="language-toggle">
@@ -60,7 +59,6 @@
             <h1 class="hero-title" data-es="EDIMBURGO" data-en="EDIMBURGO" data-pt="EDIMBURGO">EDIMBURGO</h1>
             <h2 class="hero-subtitle" data-es="SERVICES" data-en="SERVICES" data-pt="SERVIÇOS">SERVICES</h2>
             <p class="hero-tagline" data-es="SERVICIO DE TRANSPORTE" data-en="TRANSPORT SERVICE" data-pt="SERVIÇO DE TRANSPORTE">SERVICIO DE TRANSPORTE</p>
-            <a href="#reserva" class="btn-primary" data-es="Reserva Ahora" data-en="Book Now" data-pt="Reserve Agora">Reserva Ahora</a>
         </div>
         <div class="hero-image">
             <img src="/images/hero-new.jpg" alt="Transportes Edimburgo">
@@ -159,18 +157,50 @@
                 <div class="calculator-text">
                     <h2 class="section-title" data-es="CALCULA TU TARIFA" data-en="CALCULATE YOUR FARE" data-pt="CALCULE SUA TARIFA">CALCULA TU TARIFA</h2>
                     <h3 class="calculator-subtitle" data-es="POR KM Y PLANIFICA TU VIAJE SIN COMPLICACIONES." data-en="PER KM AND PLAN YOUR TRIP WITHOUT COMPLICATIONS." data-pt="POR KM E PLANEJE SUA VIAGEM SEM COMPLICAÇÕES.">POR KM Y PLANIFICA TU VIAJE SIN COMPLICACIONES.</h3>
+                    <p class="calculator-description" data-es="Planifica tu viaje sin complicaciones. Selecciona origen y destino en el mapa o ingrésalos manualmente. Todo está sincronizado." data-en="Plan your trip without complications. Select origin and destination on the map or enter them manually. Everything is synchronized." data-pt="Planeje sua viagem sem complicações. Selecione origem e destino no mapa ou insira-os manualmente. Tudo está sincronizado.">Planifica tu viaje sin complicaciones. Selecciona origen y destino en el mapa o ingrésalos manualmente. Todo está sincronizado.</p>
                     <div class="calculator-form">
-                        <div class="form-group">
-                            <label data-es="Origen" data-en="Origin" data-pt="Origem">Origen</label>
-                            <input type="text" id="origin-input" placeholder="Ingresa el origen" autocomplete="off">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label data-es="Tipo de Servicio" data-en="Service Type" data-pt="Tipo de Serviço">Tipo de Servicio</label>
+                                <select id="service-type" class="form-select">
+                                    <option value="aeropuerto" data-es="Aeropuerto (Ida y Vuelta)" data-en="Airport (Round Trip)" data-pt="Aeroporto (Ida e Volta)">Aeropuerto (Ida y Vuelta)</option>
+                                    <option value="hotel" data-es="Hotel" data-en="Hotel" data-pt="Hotel">Hotel</option>
+                                    <option value="turistico" data-es="Turístico" data-en="Tourist" data-pt="Turístico">Turístico</option>
+                                    <option value="tour" data-es="Tour (Viñedos, Playa, Nieve)" data-en="Tour (Vineyards, Beach, Snow)" data-pt="Tour (Vinícolas, Praia, Neve)">Tour (Viñedos, Playa, Nieve)</option>
+                                    <option value="evento" data-es="Eventos y Matrimonios" data-en="Events and Weddings" data-pt="Eventos e Casamentos">Eventos y Matrimonios</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label data-es="Pasajeros (máx. 7)" data-en="Passengers (max. 7)" data-pt="Passageiros (máx. 7)">Pasajeros (máx. 7)</label>
+                                <input type="number" id="passengers" min="1" max="7" value="1" class="form-input">
+                            </div>
                         </div>
                         <div class="form-group">
-                            <label data-es="Destino" data-en="Destination" data-pt="Destino">Destino</label>
-                            <input type="text" id="destination-input" placeholder="Ingresa el destino" autocomplete="off">
+                            <div class="input-header">
+                                <label data-es="Origen" data-en="Origin" data-pt="Origem">Origen</label>
+                                <div class="input-actions">
+                                    <button type="button" class="btn-select-map" id="select-origin-btn" data-es="Seleccionar" data-en="Select" data-pt="Selecionar">Seleccionar</button>
+                                    <button type="button" class="btn-gps" id="gps-origin-btn" data-es="GPS" data-en="GPS" data-pt="GPS">GPS</button>
+                                </div>
+                            </div>
+                            <input type="text" id="origin-input" placeholder="Ej: Aeropuerto de Santiago" autocomplete="off" class="form-input">
                         </div>
                         <div class="form-group">
-                            <label data-es="Costo por km" data-en="Cost per km" data-pt="Custo por km">Costo por km</label>
-                            <input type="number" id="cost-per-km" placeholder="Costo por km" min="0" step="0.01" value="1500">
+                            <div class="input-header">
+                                <label data-es="Destino" data-en="Destination" data-pt="Destino">Destino</label>
+                                <button type="button" class="btn-select-map" id="select-destination-btn" data-es="Seleccionar" data-en="Select" data-pt="Selecionar">Seleccionar</button>
+                            </div>
+                            <input type="text" id="destination-input" placeholder="Ej: Valparaíso, Viña del Mar" autocomplete="off" class="form-input">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label data-es="Fecha del Viaje" data-en="Travel Date" data-pt="Data da Viagem">Fecha del Viaje</label>
+                                <input type="date" id="travel-date" class="form-input" min="">
+                            </div>
+                            <div class="form-group">
+                                <label data-es="Hora (opcional)" data-en="Time (optional)" data-pt="Hora (opcional)">Hora (opcional)</label>
+                                <input type="time" id="travel-time" class="form-input">
+                            </div>
                         </div>
                         <div class="route-info" id="route-info" style="display: none;">
                             <div class="info-item">
@@ -182,74 +212,34 @@
                                 <span class="info-value" id="route-duration">-</span>
                             </div>
                         </div>
-                        <div class="result-box">
-                            <p class="result-label" data-es="Tarifa estimada:" data-en="Estimated fare:" data-pt="Tarifa estimada:">Tarifa estimada:</p>
-                            <p class="result-value" id="fare-result">$0</p>
+                        <button type="button" class="btn-primary btn-calculate" id="calculate-btn" data-es="Calcular Precio" data-en="Calculate Price" data-pt="Calcular Preço">Calcular Precio</button>
+                        <div class="region-restriction" id="region-restriction">
+                            <div class="restriction-icon">⚠️</div>
+                            <div class="restriction-content">
+                                <p class="restriction-title" data-es="Restricción de Regiones" data-en="Region Restriction" data-pt="Restrição de Regiões">Restricción de Regiones</p>
+                                <p class="restriction-text" data-es="Solo se permiten rutas dentro de Chile. Para habilitar otras regiones, contacta a un administrador." data-en="Only routes within Chile are allowed. To enable other regions, contact an administrator." data-pt="Apenas rotas dentro do Chile são permitidas. Para habilitar outras regiões, entre em contato com um administrador.">Solo se permiten rutas dentro de Chile. Para habilitar otras regiones, contacta a un administrador.</p>
+                            </div>
                         </div>
-                        <button type="button" class="btn-primary" id="calculate-btn" data-es="Calcular Ruta" data-en="Calculate Route" data-pt="Calcular Rota">Calcular Ruta</button>
+                        <div class="result-box" id="price-result" style="display: none;">
+                            <p class="result-label" data-es="Precio Estimado" data-en="Estimated Price" data-pt="Preço Estimado">Precio Estimado</p>
+                            <p class="result-value" id="fare-result">$0</p>
+                            <button type="button" class="btn-primary btn-request-quote" data-es="Solicitar Cotización Detallada" data-en="Request Detailed Quote" data-pt="Solicitar Cotação Detalhada">Solicitar Cotización Detallada</button>
+                        </div>
                     </div>
                 </div>
                 <div class="calculator-map">
-                    <div id="map" style="width: 100%; height: 400px; border-radius: 8px; background: #f0f0f0;"></div>
+                    <div class="map-header">
+                        <h3 class="map-title" data-es="Mapa de Ruta" data-en="Route Map" data-pt="Mapa de Rota">Mapa de Ruta</h3>
+                        <div class="map-tabs">
+                            <button class="map-tab active" data-tab="map" data-es="Mapa" data-en="Map" data-pt="Mapa">Mapa</button>
+                            <button class="map-tab" data-tab="satellite" data-es="Satélite" data-en="Satellite" data-pt="Satélite">Satélite</button>
+                        </div>
+                    </div>
+                    <div id="map" style="width: 100%; height: 600px; border-radius: 8px; background: #f0f0f0;"></div>
+                    <div class="map-instruction" id="map-instruction" style="display: none;">
+                        <p data-es="👆 Haz clic en cualquier punto del mapa para establecer el origen/destino" data-en="👆 Click anywhere on the map to set origin/destination" data-pt="👆 Clique em qualquer ponto do mapa para definir origem/destino">👆 Haz clic en cualquier punto del mapa para establecer el origen/destino</p>
+                    </div>
                 </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Booking Section -->
-    <section id="reserva" class="booking-section">
-        <div class="booking-overlay"></div>
-        <div class="container">
-            <div class="booking-content">
-                <h2 class="section-title white" data-es="SERVICIO DE TRANSPORTE" data-en="TRANSPORT SERVICE" data-pt="SERVIÇO DE TRANSPORTE">SERVICIO DE TRANSPORTE</h2>
-                <h3 class="booking-subtitle" data-es="RESERVA TU VIAJE HOY!" data-en="BOOK YOUR TRIP TODAY!" data-pt="RESERVE SUA VIAGEM HOJE!">RESERVA TU VIAJE HOY!</h3>
-                <form class="booking-form" id="booking-form">
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label data-es="Nombre completo" data-en="Full name" data-pt="Nome completo">Nombre completo</label>
-                            <input type="text" required>
-                        </div>
-                        <div class="form-group">
-                            <label data-es="Teléfono/WhatsApp" data-en="Phone/WhatsApp" data-pt="Telefone/WhatsApp">Teléfono/WhatsApp</label>
-                            <input type="tel" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label data-es="Email" data-en="Email" data-pt="E-mail">Email</label>
-                            <input type="email" required>
-                        </div>
-                        <div class="form-group">
-                            <label data-es="Fecha del viaje" data-en="Trip date" data-pt="Data da viagem">Fecha del viaje</label>
-                            <input type="date" required>
-                        </div>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label data-es="Origen" data-en="Origin" data-pt="Origem">Origen</label>
-                            <input type="text" required>
-                        </div>
-                        <div class="form-group">
-                            <label data-es="Destino" data-en="Destination" data-pt="Destino">Destino</label>
-                            <input type="text" required>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label data-es="Tipo de servicio" data-en="Service type" data-pt="Tipo de serviço">Tipo de servicio</label>
-                        <select required>
-                            <option value="" data-es="Selecciona un servicio" data-en="Select a service" data-pt="Selecione um serviço">Selecciona un servicio</option>
-                            <option value="aeropuerto" data-es="Traslado Aeropuerto" data-en="Airport Transfer" data-pt="Transferência Aeroporto">Traslado Aeropuerto</option>
-                            <option value="hotel" data-es="Servicio Hotelero" data-en="Hotel Service" data-pt="Serviço Hoteleiro">Servicio Hotelero</option>
-                            <option value="tour" data-es="Tour Turístico" data-en="Tourist Tour" data-pt="Passeio Turístico">Tour Turístico</option>
-                            <option value="evento" data-es="Evento Especial" data-en="Special Event" data-pt="Evento Especial">Evento Especial</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label data-es="Mensaje adicional" data-en="Additional message" data-pt="Mensagem adicional">Mensaje adicional</label>
-                        <textarea rows="4" placeholder="Cuéntanos más sobre tu viaje..."></textarea>
-                    </div>
-                    <button type="submit" class="btn-primary" data-es="Enviar Reserva" data-en="Submit Booking" data-pt="Enviar Reserva">Enviar Reserva</button>
-                </form>
             </div>
         </div>
     </section>
@@ -298,7 +288,7 @@
     </footer>
 
     <script src="/services/google-maps-service/src/index.js"></script>
-    <script src="/src/script.js"></script>
+    <script defer src="/src/script.js"></script>
 </body>
 </html>
 

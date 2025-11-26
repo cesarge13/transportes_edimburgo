@@ -73,9 +73,9 @@ function updateLanguage() {
     const originInput = document.getElementById('origin-input');
     if (originInput) {
         const placeholders = {
-            'es': 'Ingresa el origen',
-            'en': 'Enter origin',
-            'pt': 'Digite a origem'
+            'es': 'Ej: Aeropuerto de Santiago',
+            'en': 'Ex: Santiago Airport',
+            'pt': 'Ex: Aeroporto de Santiago'
         };
         originInput.placeholder = placeholders[currentLang] || placeholders['es'];
     }
@@ -83,21 +83,11 @@ function updateLanguage() {
     const destinationInput = document.getElementById('destination-input');
     if (destinationInput) {
         const placeholders = {
-            'es': 'Ingresa el destino',
-            'en': 'Enter destination',
-            'pt': 'Digite o destino'
+            'es': 'Ej: Valparaíso, Viña del Mar',
+            'en': 'Ex: Valparaíso, Viña del Mar',
+            'pt': 'Ex: Valparaíso, Viña del Mar'
         };
         destinationInput.placeholder = placeholders[currentLang] || placeholders['es'];
-    }
-    
-    const costInput = document.getElementById('cost-per-km');
-    if (costInput) {
-        const placeholders = {
-            'es': 'Costo por km',
-            'en': 'Cost per km',
-            'pt': 'Custo por km'
-        };
-        costInput.placeholder = placeholders[currentLang] || placeholders['es'];
     }
 }
 
@@ -107,85 +97,465 @@ let map = null;
 let directionsRenderer = null;
 let originAutocomplete = null;
 let destinationAutocomplete = null;
+let mapsServiceReady = false;
+let selectingPoint = null; // 'origin' | 'destination' | null
+let mapClickListener = null;
+let originMarker = null;
+let destinationMarker = null;
 
-// Initialize Google Maps when page loads
-document.addEventListener('DOMContentLoaded', async () => {
-    // Initialize Google Maps Service
-    if (typeof GoogleMapsService !== 'undefined') {
+// Wait for GoogleMapsService to be available
+function waitForGoogleMapsService() {
+    return new Promise((resolve) => {
+        if (typeof GoogleMapsService !== 'undefined') {
+            resolve();
+            return;
+        }
+        
+        let attempts = 0;
+        const checkInterval = setInterval(() => {
+            attempts++;
+            if (typeof GoogleMapsService !== 'undefined') {
+                clearInterval(checkInterval);
+                resolve();
+            } else if (attempts > 50) {
+                clearInterval(checkInterval);
+                console.error('GoogleMapsService no está disponible después de 5 segundos');
+                resolve();
+            }
+        }, 100);
+    });
+}
+
+// Initialize Google Maps when everything is ready
+async function initializeGoogleMaps() {
+    try {
+        await waitForGoogleMapsService();
+        
+        if (typeof GoogleMapsService === 'undefined') {
+            console.error('GoogleMapsService no está disponible');
+            return;
+        }
+
         GoogleMapsService.initialize({
             apiKey: GOOGLE_MAPS_API_KEY,
             language: 'es',
             region: 'CL'
         });
 
-        // Wait for Google Maps to load
-        try {
-            await GoogleMapsService.loadGoogleMapsScript(GOOGLE_MAPS_API_KEY, 'es', 'CL');
-            initMap();
-            initAutocomplete();
-        } catch (error) {
-            console.error('Error inicializando Google Maps:', error);
-        }
+        await GoogleMapsService.loadGoogleMapsScript(GOOGLE_MAPS_API_KEY, 'es', 'CL');
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        initMap();
+        initAutocomplete();
+        mapsServiceReady = true;
+        
+        console.log('[Google Maps] Inicializado correctamente');
+    } catch (error) {
+        console.error('Error inicializando Google Maps:', error);
     }
-});
+}
 
 // Initialize map
 function initMap() {
     const mapContainer = document.getElementById('map');
-    if (!mapContainer || !window.google || !window.google.maps) return;
+    if (!mapContainer || !window.google || !window.google.maps) {
+        console.error('Contenedor del mapa o Google Maps no disponible');
+        return;
+    }
 
-    map = new google.maps.Map(mapContainer, {
-        center: { lat: -33.4489, lng: -70.6693 }, // Santiago, Chile
-        zoom: 10,
-        mapTypeControl: true,
-        streetViewControl: false,
-        fullscreenControl: true
-    });
+    try {
+        map = new google.maps.Map(mapContainer, {
+            center: { lat: -33.4489, lng: -70.6693 },
+            zoom: 10,
+            mapTypeControl: true,
+            streetViewControl: false,
+            fullscreenControl: true
+        });
 
-    directionsRenderer = new google.maps.DirectionsRenderer({
-        map: map,
-        suppressMarkers: false
-    });
+        directionsRenderer = new google.maps.DirectionsRenderer({
+            map: map,
+            suppressMarkers: true,
+            polylineOptions: {
+                strokeColor: '#3b82f6',
+                strokeWeight: 5,
+                strokeOpacity: 0.8
+            }
+        });
 
-    console.log('[Google Maps] Mapa inicializado correctamente');
+        // Map tabs functionality
+        const mapTabs = document.querySelectorAll('.map-tab');
+        mapTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabType = tab.getAttribute('data-tab');
+                mapTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                if (map) {
+                    if (tabType === 'satellite') {
+                        map.setMapTypeId(google.maps.MapTypeId.SATELLITE);
+                    } else {
+                        map.setMapTypeId(google.maps.MapTypeId.ROADMAP);
+                    }
+                }
+            });
+        });
+
+        console.log('[Google Maps] Mapa inicializado correctamente');
+    } catch (error) {
+        console.error('Error creando el mapa:', error);
+    }
 }
 
 // Initialize autocomplete
 function initAutocomplete() {
-    if (!window.google || !window.google.maps || !window.google.maps.places) return;
-
-    const originInput = document.getElementById('origin-input');
-    if (originInput) {
-        originAutocomplete = new google.maps.places.Autocomplete(originInput, {
-            types: ['geocode', 'establishment'],
-            componentRestrictions: { country: 'cl' }
-        });
+    if (!window.google || !window.google.maps || !window.google.maps.places) {
+        console.error('Google Maps Places API no está disponible');
+        return;
     }
 
-    const destinationInput = document.getElementById('destination-input');
-    if (destinationInput) {
-        destinationAutocomplete = new google.maps.places.Autocomplete(destinationInput, {
-            types: ['geocode', 'establishment'],
-            componentRestrictions: { country: 'cl' }
-        });
+    try {
+        const originInput = document.getElementById('origin-input');
+        if (originInput) {
+            originAutocomplete = new google.maps.places.Autocomplete(originInput, {
+                types: ['geocode', 'establishment'],
+                componentRestrictions: { country: 'cl' }
+            });
+            
+            originAutocomplete.addListener('place_changed', () => {
+                const place = originAutocomplete.getPlace();
+                if (place.geometry) {
+                    updateOriginMarker(place.geometry.location);
+                }
+            });
+        }
+
+        const destinationInput = document.getElementById('destination-input');
+        if (destinationInput) {
+            destinationAutocomplete = new google.maps.places.Autocomplete(destinationInput, {
+                types: ['geocode', 'establishment'],
+                componentRestrictions: { country: 'cl' }
+            });
+            
+            destinationAutocomplete.addListener('place_changed', () => {
+                const place = destinationAutocomplete.getPlace();
+                if (place.geometry) {
+                    updateDestinationMarker(place.geometry.location);
+                }
+            });
+        }
+        
+        console.log('[Google Maps] Autocompletado inicializado');
+    } catch (error) {
+        console.error('Error inicializando autocompletado:', error);
     }
+}
+
+// Update markers
+function updateOriginMarker(location) {
+    if (!map) return;
+    
+    if (!originMarker) {
+        originMarker = new google.maps.Marker({
+            map: map,
+            position: location,
+            draggable: true,
+            label: 'A',
+            title: 'Origen',
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#10b981',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2
+            }
+        });
+    } else {
+        originMarker.setPosition(location);
+    }
+}
+
+function updateDestinationMarker(location) {
+    if (!map) return;
+    
+    if (!destinationMarker) {
+        destinationMarker = new google.maps.Marker({
+            map: map,
+            position: location,
+            draggable: true,
+            label: 'B',
+            title: 'Destino',
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#ef4444',
+                fillOpacity: 1,
+                strokeColor: '#ffffff',
+                strokeWeight: 2
+            }
+        });
+    } else {
+        destinationMarker.setPosition(location);
+    }
+}
+
+// Set minimum date to today
+const travelDateInput = document.getElementById('travel-date');
+if (travelDateInput) {
+    const today = new Date().toISOString().split('T')[0];
+    travelDateInput.setAttribute('min', today);
+}
+
+// Initialize when DOM is ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeGoogleMaps();
+        setTimeout(initializeGPSButton, 1500);
+    });
+} else {
+    setTimeout(initializeGoogleMaps, 100);
+    setTimeout(initializeGPSButton, 2000);
+}
+
+// GPS Button Initialization - Wait for DOM and Google Maps to be ready
+function initializeGPSButton() {
+    const gpsOriginBtn = document.getElementById('gps-origin-btn');
+    
+    if (!gpsOriginBtn) {
+        console.log('[GPS] Button not found, retrying in 500ms...');
+        setTimeout(initializeGPSButton, 500);
+        return;
+    }
+    
+    // Check if Google Maps is ready
+    if (!mapsServiceReady || !window.google || !window.google.maps) {
+        console.log('[GPS] Google Maps not ready, retrying in 500ms...');
+        setTimeout(initializeGPSButton, 500);
+        return;
+    }
+    
+    // Remove any existing event listeners by cloning the button
+    const newBtn = gpsOriginBtn.cloneNode(true);
+    gpsOriginBtn.parentNode.replaceChild(newBtn, gpsOriginBtn);
+    
+    // Add click event listener
+    newBtn.addEventListener('click', function() {
+        handleGPSLocationRequest(newBtn);
+    });
+    
+    console.log('[GPS] Button initialized successfully');
+}
+
+// GPS Location Request Handler - This will trigger browser permission dialog
+function handleGPSLocationRequest(gpsBtn) {
+    console.log('[GPS] Button clicked - Requesting location permission...');
+    
+    // Check if geolocation is available
+    if (!navigator.geolocation) {
+        alert('La geolocalización no está disponible en tu navegador. Por favor usa un navegador moderno.');
+        return;
+    }
+
+    // Check if Google Maps is loaded
+    if (!window.google || !window.google.maps) {
+        alert('Google Maps aún no está cargado. Por favor espera unos segundos y recarga la página.');
+        return;
+    }
+
+    if (!mapsServiceReady) {
+        alert('Google Maps aún no está listo. Por favor espera unos segundos.');
+        return;
+    }
+
+    // Show loading state
+    const originalText = gpsBtn.textContent;
+    gpsBtn.disabled = true;
+    gpsBtn.textContent = 'Obteniendo ubicación...';
+
+    // Request location - This will trigger browser permission dialog
+    // If user clicks "Allow", the success callback will be called
+    // If user clicks "Block", the error callback will be called
+    navigator.geolocation.getCurrentPosition(
+        // Success callback - User granted permission and location was obtained
+        function(position) {
+            console.log('[GPS] ✅ Location permission granted!');
+            console.log('[GPS] Coordinates:', position.coords.latitude, position.coords.longitude);
+            
+            try {
+                const location = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude
+                };
+                
+                // Create LatLng object for Google Maps
+                const latLng = new google.maps.LatLng(location.lat, location.lng);
+                
+                // Geocode the location to get address
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: latLng }, function(results, status) {
+                    gpsBtn.disabled = false;
+                    gpsBtn.textContent = originalText;
+                    
+                    if (status === 'OK' && results && results[0]) {
+                        const originInput = document.getElementById('origin-input');
+                        if (originInput) {
+                            // Set the address in the input field
+                            originInput.value = results[0].formatted_address;
+                            console.log('[GPS] ✅ Address set:', results[0].formatted_address);
+                            
+                            // Update marker on map
+                            if (typeof updateOriginMarker === 'function') {
+                                updateOriginMarker(latLng);
+                            }
+                            
+                            // Center and zoom map on location
+                            if (map) {
+                                map.setCenter(latLng);
+                                map.setZoom(15);
+                                console.log('[GPS] ✅ Map centered on location');
+                            }
+                            
+                            // Trigger input event to auto-calculate route if destination exists
+                            const event = new Event('input', { bubbles: true });
+                            originInput.dispatchEvent(event);
+                            
+                            console.log('[GPS] ✅ Success! Location set successfully');
+                        }
+                    } else {
+                        console.error('[GPS] ❌ Geocode error:', status);
+                        alert('No se pudo obtener la dirección de tu ubicación. Intenta nuevamente.');
+                    }
+                });
+            } catch (error) {
+                console.error('[GPS] ❌ Error processing location:', error);
+                gpsBtn.disabled = false;
+                gpsBtn.textContent = originalText;
+                alert('Error al procesar tu ubicación: ' + error.message);
+            }
+        },
+        // Error callback - User denied permission or location unavailable
+        function(error) {
+            console.error('[GPS] ❌ Geolocation error:', error);
+            gpsBtn.disabled = false;
+            gpsBtn.textContent = originalText;
+            
+            let errorMessage = 'Error al obtener tu ubicación.';
+            switch(error.code) {
+                case error.PERMISSION_DENIED:
+                    errorMessage = 'Permiso de ubicación denegado. Por favor habilita la geolocalización en la configuración de tu navegador y vuelve a intentar.';
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    errorMessage = 'Información de ubicación no disponible. Verifica que tu dispositivo tenga GPS activado.';
+                    break;
+                case error.TIMEOUT:
+                    errorMessage = 'Tiempo de espera agotado al obtener la ubicación. Intenta nuevamente.';
+                    break;
+                default:
+                    errorMessage = 'Error desconocido al obtener la ubicación.';
+            }
+            alert(errorMessage);
+        },
+        // Options
+        {
+            enableHighAccuracy: true,  // Use GPS if available
+            timeout: 15000,            // 15 seconds timeout
+            maximumAge: 0              // Don't use cached location
+        }
+    );
+}
+
+// Select point on map functionality
+const selectOriginBtn = document.getElementById('select-origin-btn');
+const selectDestinationBtn = document.getElementById('select-destination-btn');
+const mapInstruction = document.getElementById('map-instruction');
+
+if (selectOriginBtn) {
+    selectOriginBtn.addEventListener('click', () => {
+        selectingPoint = 'origin';
+        mapInstruction.style.display = 'block';
+        mapInstruction.querySelector('p').textContent = '👆 Haz clic en cualquier punto del mapa para establecer el origen';
+        
+        if (mapClickListener) {
+            google.maps.event.removeListener(mapClickListener);
+        }
+        
+        mapClickListener = map.addListener('click', (e) => {
+            if (e.latLng) {
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: e.latLng }, (results, status) => {
+                    if (status === 'OK' && results && results[0]) {
+                        const originInput = document.getElementById('origin-input');
+                        if (originInput) {
+                            originInput.value = results[0].formatted_address;
+                            updateOriginMarker(e.latLng);
+                        }
+                        selectingPoint = null;
+                        mapInstruction.style.display = 'none';
+                        google.maps.event.removeListener(mapClickListener);
+                    }
+                });
+            }
+        });
+    });
+}
+
+if (selectDestinationBtn) {
+    selectDestinationBtn.addEventListener('click', () => {
+        selectingPoint = 'destination';
+        mapInstruction.style.display = 'block';
+        mapInstruction.querySelector('p').textContent = '👆 Haz clic en cualquier punto del mapa para establecer el destino';
+        
+        if (mapClickListener) {
+            google.maps.event.removeListener(mapClickListener);
+        }
+        
+        mapClickListener = map.addListener('click', (e) => {
+            if (e.latLng) {
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ location: e.latLng }, (results, status) => {
+                    if (status === 'OK' && results && results[0]) {
+                        const destinationInput = document.getElementById('destination-input');
+                        if (destinationInput) {
+                            destinationInput.value = results[0].formatted_address;
+                            updateDestinationMarker(e.latLng);
+                        }
+                        selectingPoint = null;
+                        mapInstruction.style.display = 'none';
+                        google.maps.event.removeListener(mapClickListener);
+                    }
+                });
+            }
+        });
+    });
 }
 
 // Fare Calculator with Google Maps
 const calculateBtn = document.getElementById('calculate-btn');
 const originInput = document.getElementById('origin-input');
 const destinationInput = document.getElementById('destination-input');
-const costPerKmInput = document.getElementById('cost-per-km');
+const serviceTypeSelect = document.getElementById('service-type');
+const passengersInput = document.getElementById('passengers');
 const fareResult = document.getElementById('fare-result');
 const routeInfo = document.getElementById('route-info');
 const routeDistance = document.getElementById('route-distance');
 const routeDuration = document.getElementById('route-duration');
+const priceResult = document.getElementById('price-result');
+
+// Price per km by service type
+const pricePerKm = {
+    aeropuerto: 800,
+    hotel: 750,
+    turistico: 850,
+    evento: 900,
+    tour: 850
+};
 
 if (calculateBtn) {
     calculateBtn.addEventListener('click', async () => {
         const origin = originInput?.value.trim();
         const destination = destinationInput?.value.trim();
-        const costPerKm = parseFloat(costPerKmInput?.value) || 1500;
+        const serviceType = serviceTypeSelect?.value || 'aeropuerto';
+        const passengers = parseInt(passengersInput?.value) || 1;
 
         if (!origin || !destination) {
             const messages = {
@@ -197,11 +567,11 @@ if (calculateBtn) {
             return;
         }
 
-        if (!GoogleMapsService || !window.google || !window.google.maps) {
+        if (!mapsServiceReady || !GoogleMapsService || !window.google || !window.google.maps) {
             const messages = {
-                'es': 'Google Maps aún no está cargado. Por favor espera unos segundos.',
-                'en': 'Google Maps is still loading. Please wait a few seconds.',
-                'pt': 'Google Maps ainda está carregando. Por favor, aguarde alguns segundos.'
+                'es': 'Google Maps aún no está cargado. Por favor espera unos segundos y recarga la página.',
+                'en': 'Google Maps is still loading. Please wait a few seconds and reload the page.',
+                'pt': 'Google Maps ainda está carregando. Por favor, aguarde alguns segundos e recarregue a página.'
             };
             alert(messages[currentLang] || messages['es']);
             return;
@@ -225,16 +595,19 @@ if (calculateBtn) {
 
             calculateBtn.disabled = false;
             const btnTextsDone = {
-                'es': 'Calcular Ruta',
-                'en': 'Calculate Route',
-                'pt': 'Calcular Rota'
+                'es': 'Calcular Precio',
+                'en': 'Calculate Price',
+                'pt': 'Calcular Preço'
             };
             calculateBtn.textContent = btnTextsDone[currentLang] || btnTextsDone['es'];
 
-            if (routeInfoData) {
+            if (routeInfoData && routeInfoData.route) {
                 // Display route on map
                 if (directionsRenderer && routeInfoData.route) {
                     directionsRenderer.setDirections(routeInfoData.route);
+                    if (routeInfoData.route.routes && routeInfoData.route.routes[0] && routeInfoData.route.routes[0].bounds) {
+                        map.fitBounds(routeInfoData.route.routes[0].bounds);
+                    }
                 }
 
                 // Update route info
@@ -242,9 +615,22 @@ if (calculateBtn) {
                 routeDuration.textContent = routeInfoData.durationText;
                 routeInfo.style.display = 'block';
 
-                // Calculate fare
-                const total = routeInfoData.distance * costPerKm;
+                // Calculate fare based on service type and passengers
+                const kmPrice = pricePerKm[serviceType] || 800;
+                let total = kmPrice * routeInfoData.distance;
+                
+                // Adjust for passengers (if more than 4 passengers, small increase)
+                if (passengers > 4) {
+                    total = total * 1.1; // 10% additional for 5-7 passengers
+                }
+                
+                // Minimum price per service
+                const minPrice = 25000;
+                total = Math.max(total, minPrice);
+                
                 fareResult.textContent = `$${Math.round(total).toLocaleString('es-CL')}`;
+                priceResult.style.display = 'block';
+                
                 fareResult.style.animation = 'none';
                 setTimeout(() => {
                     fareResult.style.animation = 'pulse 0.5s ease';
@@ -258,15 +644,16 @@ if (calculateBtn) {
                 alert(messages[currentLang] || messages['es']);
                 fareResult.textContent = '$0';
                 routeInfo.style.display = 'none';
+                priceResult.style.display = 'none';
             }
 
         } catch (error) {
             console.error('[Calculator] Error:', error);
             calculateBtn.disabled = false;
             const btnTexts = {
-                'es': 'Calcular Ruta',
-                'en': 'Calculate Route',
-                'pt': 'Calcular Rota'
+                'es': 'Calcular Precio',
+                'en': 'Calculate Price',
+                'pt': 'Calcular Preço'
             };
             calculateBtn.textContent = btnTexts[currentLang] || btnTexts['es'];
             
@@ -280,42 +667,38 @@ if (calculateBtn) {
     });
 }
 
-// Booking Form
-const bookingForm = document.getElementById('booking-form');
-
-if (bookingForm) {
-    bookingForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        const formData = new FormData(bookingForm);
-        const data = Object.fromEntries(formData);
-        
-        const subjects = {
-            'es': 'Nueva Reserva - Transportes Edimburgo',
-            'en': 'New Booking - Transportes Edimburgo',
-            'pt': 'Nova Reserva - Transportes Edimburgo'
-        };
-        
-        const subject = encodeURIComponent(subjects[currentLang] || subjects['es']);
-        const body = encodeURIComponent(`
-Nombre: ${data[''] || 'N/A'}
-Teléfono: ${data[''] || 'N/A'}
-Email: ${data[''] || 'N/A'}
-Fecha: ${data[''] || 'N/A'}
-Servicio: ${data[''] || 'N/A'}
-Mensaje: ${data[''] || 'N/A'}
-        `);
-        
-        window.location.href = `mailto:transportesedimburgo@icloud.com?subject=${subject}&body=${body}`;
-        
-        const messages = {
-            'es': 'Redirigiendo a tu cliente de correo...',
-            'en': 'Redirecting to your email client...',
-            'pt': 'Redirecionando para seu cliente de e-mail...'
-        };
-        
-        alert(messages[currentLang] || messages['es']);
-    });
+// Auto-calculate route when origin and destination change (with debounce)
+let routeCalculationTimeout = null;
+if (originInput && destinationInput) {
+    const calculateRouteAuto = () => {
+        clearTimeout(routeCalculationTimeout);
+        routeCalculationTimeout = setTimeout(async () => {
+            const origin = originInput.value.trim();
+            const destination = destinationInput.value.trim();
+            
+            if (origin.length >= 5 && destination.length >= 5 && mapsServiceReady && GoogleMapsService) {
+                try {
+                    const routeInfoData = await GoogleMapsService.calculateRoute({
+                        origin: origin,
+                        destination: destination,
+                        travelMode: 'DRIVING'
+                    });
+                    
+                    if (routeInfoData && routeInfoData.route && directionsRenderer) {
+                        directionsRenderer.setDirections(routeInfoData.route);
+                        if (routeInfoData.route.routes && routeInfoData.route.routes[0] && routeInfoData.route.routes[0].bounds) {
+                            map.fitBounds(routeInfoData.route.routes[0].bounds);
+                        }
+                    }
+                } catch (error) {
+                    // Silently fail for auto-calculation
+                }
+            }
+        }, 800);
+    };
+    
+    originInput.addEventListener('input', calculateRouteAuto);
+    destinationInput.addEventListener('input', calculateRouteAuto);
 }
 
 // Smooth Scrolling
